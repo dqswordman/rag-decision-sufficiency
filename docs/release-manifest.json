@@ -3,7 +3,9 @@
   "project_title": "Complex Utility, Simple Calibration: Decision Sufficiency in RAG Evidence Selection",
   "artifact_version": "v1.0.0",
   "paper": {
-    "authors": ["Wenzhang Du"],
+    "authors": [
+      "Wenzhang Du"
+    ],
     "venue": "WSDM 2027",
     "status": "accepted",
     "version": "Author-final manuscript, 2026-11-11",
@@ -41,7 +43,7 @@
   },
   "website_article": {
     "url": "https://dqswordman.github.io/technical-reports/decision-sufficiency/",
-    "version": "1.1.1",
+    "version": "1.1.2",
     "type": "Paper companion"
   }
 }

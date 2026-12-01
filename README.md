@@ -4,7 +4,7 @@ Wenzhang Du · WSDM 2027 · Accepted manuscript
 
 [![Hugging Face Space](https://img.shields.io/badge/Hugging_Face-Space-1B4D3E?style=flat-square&labelColor=263238)](https://huggingface.co/spaces/DQSWORDMAN/rag-decision-sufficiency)
 
-Should a retrieval system trust its highest-scoring passage or try a combination? This repository reproduces the decision for individual questions and the aggregate comparison on 180 held-out questions. Each scoring call uses a known reference answer. The archive also records what the generator actually answered.
+Start with nine measurements for a question, one for the empty context and one for each of eight passages. This release shows when a proposed combination earns one more call, whether the selector keeps it, and what the generator answers. The comparison covers 180 held-out questions.
 
 [Project overview](https://dqswordman.github.io/research/decision-sufficiency/) · [Paper companion](https://dqswordman.github.io/technical-reports/decision-sufficiency/) · [中文伴读](https://dqswordman.github.io/zh/technical-reports/decision-sufficiency/) · [Reproduction guide](docs/reproduction.md) · [Release v1.0.0](https://github.com/dqswordman/rag-decision-sufficiency/releases/tag/v1.0.0)
 

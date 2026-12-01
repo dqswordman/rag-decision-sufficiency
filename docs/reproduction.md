@@ -1,5 +1,7 @@
 # Reproduce the WSDM 2027 artifact
 
+To read the output, compare BO9 with P1+1 first. Both start from nine measured contexts. The latter checks an unmeasured proposal when needed. Regret uses the full offline utility surface. Token F1 compares the saved generated answer with the reference.
+
 Wenzhang Du, *Complex Utility, Simple Calibration: Decision Sufficiency in RAG Evidence Selection*, author-final manuscript dated 11 November 2026.
 
 Start with the King Arthur case to inspect a single selection. To check the paper’s aggregate comparisons, use the tagged score archive. Its CPU replay reconstructs policy choices, joins the saved answer scores and reproduces the paired estimates, four manuscript tables and Figure 2. Use the release at commit `7b0f639a207b1826915227aaff2eef3addea499d` (v1.0.0). [Release](https://github.com/dqswordman/rag-decision-sufficiency/releases/tag/v1.0.0) · [Web companion](https://dqswordman.github.io/technical-reports/decision-sufficiency/)
