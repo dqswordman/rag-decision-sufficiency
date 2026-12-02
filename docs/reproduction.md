@@ -1,6 +1,6 @@
 # Reproduce the WSDM 2027 artifact
 
-To read the output, compare BO9 with P1+1 first. Both start from nine measured contexts. The latter checks an unmeasured proposal when needed. Regret uses the full offline utility surface. Token F1 compares the saved generated answer with the reference.
+Compare BO9 and P1+1 on the same 180 questions. Use the stored utility surface for context regret. Then compare the generated answers with the reference for token F1. The two calculations can favor different passage sets.
 
 Wenzhang Du, *Complex Utility, Simple Calibration: Decision Sufficiency in RAG Evidence Selection*, author-final manuscript dated 11 November 2026.
 

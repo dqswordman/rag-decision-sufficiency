@@ -1,0 +1,882 @@
+{
+  "article": {
+    "version": "1.2.0",
+    "published": "2026-11-11",
+    "updated": "2026-12-01",
+    "manuscriptDate": "2026-11-11",
+    "updateNote": {
+      "en": "The answer comparison uses two nine-call baselines, with paired intervals for regret and generated-answer F1.",
+      "zh": "两种九次调用基线分别与补测比较，给出选段遗憾值和生成答案 F1 的配对区间。"
+    },
+    "downloads": {
+      "en": "assets/reports/decision-sufficiency/report.en.pdf",
+      "zh": "assets/reports/decision-sufficiency/report.zh.pdf"
+    }
+  },
+  "locales": {
+    "en": {
+      "title": "Checking a proposed passage set closes the utility gap more reliably than it improves the answer",
+      "summary": "A passage set can make a known answer more likely and still make the model say something else. On 180 held-out questions, supplementing nine reference-answer scores with one check when needed reduced mean normalized regret from 0.213 to 0.162 at 9.61 calls. Against the best context already measured, greedy-answer token F1 changed by +0.006 (paired 95% interval −0.003 to +0.015). The added call helps choose a context by the offline scoring rule. Its benefit to the answer is less certain."
+    },
+    "zh": {
+      "title": "补测候选段落组合能缩小选段差距，生成答案的改善较小",
+      "summary": "让模型给参考答案更高的分数，并不保证它自己作答时也会答对。在 180 道留出题上，先给九个上下文评分，遇到未测组合再补测一次，平均 9.61 次调用就把归一化遗憾值从 0.213 降到 0.162。与九次测量中得分最高的上下文相比，生成答案的词元 F1 只增加 0.006，配对 95% 区间为 −0.003 至 +0.015。补测改善了离线评分下的选择，实际回答能获益多少仍有不确定性。"
+    }
+  },
+  "artifact": {
+    "version": "v1.0.0",
+    "url": "https://github.com/dqswordman/rag-decision-sufficiency/releases/tag/v1.0.0",
+    "space": "https://huggingface.co/spaces/DQSWORDMAN/rag-decision-sufficiency",
+    "description": {
+      "en": "Inspect either saved decision with standard-library Python. The tagged CPU release rebuilds the four manuscript tables from the archived measurements.",
+      "zh": "用 Python 标准库可查看两个已存决策案例。带版本标签的 CPU 发布包还能从归档测量重建四张论文表格。"
+    },
+    "guide": "https://github.com/dqswordman/rag-decision-sufficiency/blob/main/docs/reproduction.md"
+  },
+  "metrics": [
+    {
+      "value": "0.213 / 0.272",
+      "label": {
+        "en": "Mean regret at nine calls, best measured / additive choice",
+        "zh": "九次调用的平均归一化遗憾值，已测最优 / 加性预测"
+      }
+    },
+    {
+      "value": "0.162",
+      "label": {
+        "en": "Mean regret after a check, 9.61 calls on average",
+        "zh": "有需要时补测，平均 9.61 次调用的遗憾值"
+      }
+    },
+    {
+      "value": "0.122",
+      "label": {
+        "en": "Best measured after pairs, 11.43 calls",
+        "zh": "补测候选对后已测最优，平均 11.43 次测量"
+      }
+    }
+  ],
+  "sections": [
+    {
+      "id": "overview",
+      "title": {
+        "en": "Why scoring the Arthur passages changes the selection",
+        "zh": "为什么补测两段关于亚瑟王的材料会改变决定"
+      },
+      "paragraphs": {
+        "en": [
+          "CARROT studies how to choose and order chunks under a retrieval budget. Here the budget counts calls to the model that scores a context using the reference answer. Keeping the candidate pool and that score fixed makes a narrower question testable. Once a selector has proposed a combination, how much does it gain by measuring the proposal before committing to it?",
+          "In a MuSiQue question about the actor who plays King Arthur in Once Upon a Time, the biography of Liam Garrigan scores 0.918 by itself. Adding the King Arthur passage looks attractive from the individual scores (predicted utility 1.574). Scoring the pair yields only 0.206, in nats per reference-answer token relative to the empty context. The checked selector keeps the biography.",
+          "Mistral gives an exact-match answer with both passages. With the higher-scoring biography alone its token F1 is 0.444. Keeping both measurements, the selection score and the decoded answer, makes this disagreement visible."
+        ],
+        "zh": [
+          "CARROT 研究如何在预算内选择文本块并安排顺序。这项实验把成本定义为模型给上下文打分的次数，每次都使用参考答案。候选段落与评分方法固定后，可以单独检验一个决定：已经提出了段落组合，再实际测一次，是否值得？",
+          "MuSiQue 有一道题问《童话镇》里的亚瑟王由谁扮演。利亚姆·加里根的传记单独得 0.918 分。按单段分数推算，再加上介绍亚瑟王的段落能得 1.574 分，合起来实测却只有 0.206。这里的分数是相对空上下文、每个参考答案词元增加的对数似然，单位为纳特。选择器因此留下传记。",
+          "让 Mistral 自己作答，两段一起读反而得到完全匹配的答案，单读得分较高的传记只得到 0.444 的词元 F1。逐个上下文保留评分和生成结果，才看得见这次分歧。"
+        ]
+      },
+      "blocks": [
+        {
+          "type": "steps",
+          "steps": [
+            {
+              "title": {
+                "en": "Read the initial scores",
+                "zh": "查看初始测量"
+              },
+              "text": {
+                "en": "Score the empty context and eight singletons. The biography, passage 1, is the best measured context.",
+                "zh": "测量空上下文和八个单段上下文。段落 1 的人物传记是已测最优。"
+              },
+              "formula": "BO9  {1}  →  U = 0.918"
+            },
+            {
+              "title": {
+                "en": "Use P1 to propose a set",
+                "zh": "用 P1 提出组合"
+              },
+              "text": {
+                "en": "The additive rule selects the biography and the King Arthur passage, using their singleton gains.",
+                "zh": "加性模型根据单段增益选出人物传记和 King Arthur 相关段落。"
+              },
+              "formula": "P1  {1, 5}  →  A = 1.574"
+            },
+            {
+              "title": {
+                "en": "Measure the new pair",
+                "zh": "补测并作出选择"
+              },
+              "text": {
+                "en": "The measured pair falls below the measured biography. The policy returns the biography after ten target calls.",
+                "zh": "两段组合的实测效用低于传记单段。完成十次目标测量后，选回传记。"
+              },
+              "formula": "U({1, 5}) = 0.206  <  0.918  →  {1}"
+            }
+          ],
+          "afterParagraph": 2
+        }
+      ]
+    },
+    {
+      "id": "method",
+      "title": {
+        "en": "What one extra observation guarantees",
+        "zh": "一次额外观测能保证什么"
+      },
+      "paragraphs": {
+        "en": [
+          "For context S, let ℓ(S) be the mean log probability of the reference tokens given the question, the canonically ordered passages and the preceding reference tokens. Its utility is U(S) = ℓ(S) − ℓ(∅). A model call measures one such context. The reference is available to this offline evaluator.",
+          "The first nine observations score the empty context and each of eight single passages. The measured baseline returns the highest of the nine. The additive selector sums the individual passage gains and maximizes that prediction over the 93 sets containing at most three passages, including the empty set.",
+          "When that proposal is new, the checked selector measures it and compares it with the previous best. Taking the maximum over these observations guarantees at least the measured utility of either choice. A combination still outside the measured set can beat both. The full pool is revealed to the evaluator only after the choice."
+        ],
+        "zh": [
+          "对上下文 S，把问题、按固定顺序排列的段落和前面的参考词元交给模型，取各参考词元对数概率的平均值 ℓ(S)。定义效用 U(S) = ℓ(S) − ℓ(∅)。一次调用测量一个上下文，这种离线评估需要已知参考答案。",
+          "先测空上下文和八个单段，共九次。已测最优基线直接返回九者中的最高分。加性选择器把各段的单独增益相加，在含空集的 93 个可行组合中选择预测最高者，每组至多三段。",
+          "如果提案还没测过，选择器就测量它，再与原来的最高分比较。在这些观测里取最大值，实测效用至少能达到两种选择中较高的那个。尚未观测的组合仍可能更好。选择完成后，评估者才使用完整分数表寻找最优可行组。"
+        ]
+      }
+    },
+    {
+      "id": "results",
+      "title": {
+        "en": "The extra check lowers regret against both nine-call baselines",
+        "zh": "补测相对两种九次调用基线都降低了遗憾值"
+      },
+      "paragraphs": {
+        "en": [
+          "Each of the 180 held-out questions contributes two candidate pools and four generators, giving 1,440 matched settings. Regret is the utility lost against the best feasible set, divided by a scale fixed in calibration. At nine calls the measured baseline averages 0.213 and the unchecked additive proposal 0.272. The proposal wins in 324 settings, loses in 552 and ties in 564.",
+          "Only 876 settings require another call. The checked choice averages 0.162 regret. Its paired difference from the measured baseline is −0.051 (95% interval −0.078 to −0.031) and from the unchecked proposal −0.109 (−0.138 to −0.085). The intervals resample entire questions, preserving all eight measurements within each.",
+          "On the generated answers, checking gains 0.038 token F1 over adopting the proposal unchecked (0.020 to 0.056). Against the measured baseline the gain is 0.006 (−0.003 to +0.015). The choice of baseline changes what can be claimed about answer quality."
+        ],
+        "zh": [
+          "180 道留出题各配两种候选池和四个生成器，共 1,440 个配对设置。遗憾值用最优可行组与所选组的效用差除以校准时固定的尺度。两种方法都调用九次时，已测最优平均为 0.213，直接采用加性提案为 0.272。提案在 324 个设置中胜出，552 个落后，564 个打平。",
+          "只有 876 个设置需要补测。补测后的平均遗憾值为 0.162，相对已测最优的配对差为 −0.051（95% 区间 −0.078 至 −0.031），相对直接采用提案为 −0.109（−0.138 至 −0.085）。区间按整道题重采样，保留同一题的八个设置。",
+          "改看实际生成的答案，补测相对直接采用提案增加 0.038 的词元 F1（0.020 至 0.056），相对已测最优只增加 0.006（−0.003 至 +0.015）。评估答案质量时，两种基线支持的判断不同。"
+        ]
+      },
+      "blocks": [
+        {
+          "type": "figure",
+          "file": "assets/reports/decision-sufficiency/mean-regret.png",
+          "width": 1350,
+          "height": 570,
+          "alt": {
+            "en": "Mean normalized regret is 0.213 for BO9, 0.272 for P1, and 0.162 for P1 plus one check.",
+            "zh": "BO9、P1、P1 加一次核验的平均归一化遗憾值分别为 0.213、0.272、0.162。"
+          },
+          "caption": {
+            "en": "The checked proposal (9.61 calls) has the smallest mean regret of the three policies. Lower values mean a smaller gap to the best feasible set, using the known reference answer on 180 held-out questions.",
+            "zh": "在 180 道留出题上，补测策略平均调用 9.61 次，三种策略中遗憾值最低。遗憾值越低，表示按已知参考答案评分时越接近最优组合。"
+          },
+          "source": "https://github.com/dqswordman/rag-decision-sufficiency/blob/v1.0.0/reference/results/selection_overall.csv",
+          "afterParagraph": 2
+        },
+        {
+          "type": "table",
+          "key": "policies",
+          "previewCostColumn": 1,
+          "previewNote": {
+            "en": "180 questions × 2 retrieval pools × 4 generators. Utility scoring uses a reference answer.",
+            "zh": "180 道题 × 2 种检索池 × 4 个生成器。离线效用评分需要参考答案。"
+          },
+          "previewColumn": 2,
+          "caption": {
+            "en": "Three policies with up to three passages per answer. Calls count target-model scores per setting. Token F1 and exact match score the greedily decoded answers on a 0–1 scale.",
+            "zh": "三种策略均最多选三段。调用数指每个设置中目标模型的评分次数。词元 F1 与完全匹配率依据贪心解码的实际回答，均按 0 至 1 计。"
+          },
+          "columns": [
+            {
+              "en": "Policy",
+              "zh": "策略"
+            },
+            {
+              "en": "Mean utility calls",
+              "zh": "平均效用测量次数"
+            },
+            {
+              "en": "Normalized regret ↓",
+              "zh": "归一化遗憾值 ↓"
+            },
+            {
+              "en": "Token F1 ↑",
+              "zh": "词元 F1 ↑"
+            },
+            {
+              "en": "Answer EM ↑",
+              "zh": "答案完全匹配率 ↑"
+            }
+          ],
+          "rows": [
+            [
+              {
+                "en": "Best measured (BO9)",
+                "zh": "已测最优（BO9）"
+              },
+              "9.00",
+              "0.213",
+              "0.586",
+              "0.444"
+            ],
+            [
+              {
+                "en": "Additive (P1)",
+                "zh": "加性策略（P1）"
+              },
+              "9.00",
+              "0.272",
+              "0.554",
+              "0.422"
+            ],
+            [
+              {
+                "en": "P1 + one check",
+                "zh": "P1 + 一次核验"
+              },
+              "9.61",
+              "0.162",
+              "0.592",
+              "0.453"
+            ]
+          ],
+          "source": "https://github.com/dqswordman/rag-decision-sufficiency/blob/v1.0.0/reference/tables/table_primary.tex",
+          "afterParagraph": 3
+        },
+        {
+          "type": "figure",
+          "file": "assets/reports/decision-sufficiency/paired-effects.png",
+          "width": 1350,
+          "height": 1080,
+          "alt": {
+            "en": "Paired differences for normalized regret and token F1. The one-check F1 interval against BO9 includes zero.",
+            "zh": "归一化遗憾值与词元 F1 的配对差。一次核验相对 BO9 的词元 F1 区间跨零。"
+          },
+          "caption": {
+            "en": "Read each row against its own zero. Checking improves regret against both baselines. For generated-answer F1 the 95% interval clears zero against the unchecked proposal and crosses zero against the best measured context.",
+            "zh": "每行都与本轴零点比较。补测相对两种基线均降低遗憾值。生成答案 F1 的 95% 区间相对未测提案高于零，相对已测最优上下文则跨零。"
+          },
+          "source": "https://github.com/dqswordman/rag-decision-sufficiency/blob/v1.0.0/reference/tables/table_paired.tex",
+          "afterParagraph": 3
+        },
+        {
+          "type": "table",
+          "key": "paired",
+          "caption": {
+            "en": "First policy minus second. The 95% intervals resample questions and keep each question’s pools and generators together.",
+            "zh": "各项差值均为前一策略减后一策略。95% 区间以问题为单位重抽样，同一道题的候选池与生成器同时保留。"
+          },
+          "columns": [
+            {
+              "en": "First policy minus second",
+              "zh": "前一策略减后一策略"
+            },
+            {
+              "en": "Normalized regret Δ",
+              "zh": "归一化遗憾值差"
+            },
+            {
+              "en": "Token F1 Δ",
+              "zh": "词元 F1 差"
+            },
+            {
+              "en": "Answer EM Δ",
+              "zh": "答案完全匹配率差"
+            }
+          ],
+          "rows": [
+            [
+              {
+                "en": "Additive (P1) − Best measured (BO9)",
+                "zh": "加性策略（P1） − 已测最优（BO9）"
+              },
+              "+0.059 [+0.025, +0.092]",
+              "−0.032 [−0.051, −0.014]",
+              "−0.023 [−0.044, −0.001]"
+            ],
+            [
+              {
+                "en": "P1 + one check − Best measured (BO9)",
+                "zh": "P1 + 一次核验 − 已测最优（BO9）"
+              },
+              "−0.051 [−0.078, −0.031]",
+              "+0.006 [−0.003, +0.015]",
+              "+0.009 [−0.001, +0.021]"
+            ],
+            [
+              {
+                "en": "P1 + one check − Additive (P1)",
+                "zh": "P1 + 一次核验 − 加性策略（P1）"
+              },
+              "−0.109 [−0.138, −0.085]",
+              "+0.038 [+0.020, +0.056]",
+              "+0.032 [+0.013, +0.051]"
+            ],
+            [
+              {
+                "en": "Adaptive fit − Best measured (pairs)",
+                "zh": "自适应二次拟合 − 补测对后取已测最优"
+              },
+              "+0.091 [+0.066, +0.122]",
+              "−0.034 [−0.051, −0.017]",
+              "−0.021 [−0.040, −0.002]"
+            ]
+          ],
+          "source": "https://github.com/dqswordman/rag-decision-sufficiency/blob/v1.0.0/reference/tables/table_paired.tex",
+          "afterParagraph": 3
+        }
+      ]
+    },
+    {
+      "id": "worked-examples",
+      "title": {
+        "en": "An optimal context can still produce a wrong answer",
+        "zh": "选中效用最高的上下文，仍可能答错"
+      },
+      "paragraphs": {
+        "en": [
+          "Asked when the artist who painted A Burial at Ornans was born, Qwen assigns 3.953 to the painting passage and 4.491 to the proposed trio. The trio is the measured optimum and survives the check. Both generated answers have zero token overlap with the reference.",
+          "The Arthur and Ornans cases come from the retrieval-built pools. Among proposals with multiple passages, regret improved by at least 0.05 over the measured baseline in 105 settings and worsened by at least 0.05 in 185. The examples are closest to the median effect in their respective groups."
+        ],
+        "zh": [
+          "另一道题问《奥尔南的葬礼》的画家出生于何时。Qwen 给介绍画作的单段打 3.953 分，给提议的三段打 4.491 分。三段确实是实测最优组合，补测后被保留。两种上下文生成的答案都没有命中一个参考词元。",
+          "亚瑟王和奥尔南两例都来自实际检索构造的候选池。在提出多段组合的设置中，相对已测最优，遗憾值至少改善 0.05 的有 105 个，至少恶化 0.05 的有 185 个。两例分别取自最接近各组中位效应的位置。"
+        ]
+      },
+      "blocks": [
+        {
+          "type": "figure",
+          "file": "assets/reports/decision-sufficiency/utility-examples.png",
+          "width": 1350,
+          "height": 1080,
+          "alt": {
+            "en": "The measured proposal beats the initial best in MuSiQue case A, while the initial best beats the measured proposal in case B.",
+            "zh": "MuSiQue 案例 A 中，候选组合实测效用高于初始最优。案例 B 的结果相反。"
+          },
+          "caption": {
+            "en": "Green marks the context kept after checking. For Ornans (A, Qwen, 2hop__107905_110222), the three-passage proposal survives. For King Arthur (B, Mistral, 2hop__10620_49084), the check returns to the biography. Each panel has its own utility scale.",
+            "zh": "绿色表示补测后采用的上下文。奥尔南问题（A，Qwen，2hop__107905_110222）保留了三段组合，亚瑟王问题（B，Mistral，2hop__10620_49084）则回到人物传记。两图的效用刻度各自独立。"
+          },
+          "source": "https://github.com/dqswordman/rag-decision-sufficiency/blob/v1.0.0/data/m8_raw_mean_logprobs.csv",
+          "afterParagraph": 1
+        },
+        {
+          "type": "table",
+          "key": "examples",
+          "caption": {
+            "en": "Selected contexts and archived answer scores. Passage positions are 1-based.",
+            "zh": "所选上下文及归档答案分数。候选段落从 1 开始编号。"
+          },
+          "columns": [
+            {
+              "en": "Case",
+              "zh": "案例"
+            },
+            {
+              "en": "Policy",
+              "zh": "策略"
+            },
+            {
+              "en": "Passage positions",
+              "zh": "段落编号"
+            },
+            {
+              "en": "Measured utility",
+              "zh": "实测效用"
+            },
+            {
+              "en": "Token F1",
+              "zh": "词元 F1"
+            },
+            {
+              "en": "Answer EM",
+              "zh": "答案完全匹配"
+            }
+          ],
+          "rows": [
+            [
+              "A",
+              {
+                "en": "Best measured (BO9)",
+                "zh": "已测最优（BO9）"
+              },
+              "6",
+              "3.953",
+              "0.000",
+              "0"
+            ],
+            [
+              "A",
+              {
+                "en": "Additive (P1)",
+                "zh": "加性策略（P1）"
+              },
+              "4, 5, 6",
+              "4.491",
+              "0.000",
+              "0"
+            ],
+            [
+              "A",
+              {
+                "en": "P1 + one check",
+                "zh": "P1 + 一次核验"
+              },
+              "4, 5, 6",
+              "4.491",
+              "0.000",
+              "0"
+            ],
+            [
+              "B",
+              {
+                "en": "Best measured (BO9)",
+                "zh": "已测最优（BO9）"
+              },
+              "1",
+              "0.918",
+              "0.444",
+              "0"
+            ],
+            [
+              "B",
+              {
+                "en": "Additive (P1)",
+                "zh": "加性策略（P1）"
+              },
+              "1, 5",
+              "0.206",
+              "1.000",
+              "1"
+            ],
+            [
+              "B",
+              {
+                "en": "P1 + one check",
+                "zh": "P1 + 一次核验"
+              },
+              "1",
+              "0.918",
+              "0.444",
+              "0"
+            ]
+          ],
+          "source": "https://github.com/dqswordman/rag-decision-sufficiency/blob/v1.0.0/data/generation_context_scores.csv",
+          "afterParagraph": 2
+        }
+      ]
+    },
+    {
+      "id": "pair-budget",
+      "title": {
+        "en": "At equal cost, returning a measured set beats refitting the predictor",
+        "zh": "成本相同时，保留实测最高分优于按重拟合分数选择"
+      },
+      "paragraphs": {
+        "en": [
+          "A second policy measures selected passage pairs and uses their excess over the singleton sum to fit interaction terms. Comparing that model with the best context already seen on the identical search isolates what the extra measurements buy. Both policies average 11.43 calls.",
+          "Returning the fitted winner gives regret 0.213. Returning the measured winner gives 0.122, a difference of 0.091 (0.066 to 0.122). Spending a further check on the fitted proposal brings regret to 0.109 at 11.94 calls.",
+          "At the same mean budget, hash-ordered pairs and subsets give regret of 0.277 and 0.377. Measuring all 28 pairs raises the budget to 37 calls and yields 0.271 for the all-pairs fit. Extra measurements help when their results can change the selected set."
+        ],
+        "zh": [
+          "另一种策略补测一批双段组合，用实测值超过单段之和的部分拟合交互项。沿同一条搜索路径，还可以直接返回已经测过的最高分。两种做法都平均调用 11.43 次，由此可以区分补测和重新拟合各自的作用。",
+          "按拟合结果选择，遗憾值为 0.213。按实测最高分选择为 0.122，配对差 0.091（0.066 至 0.122）。若再验证拟合模型的提案，平均调用增至 11.94 次，遗憾值降至 0.109。",
+          "相同平均预算下，按哈希顺序选择双段或子集测量，遗憾值分别为 0.277、0.377。把 28 个双段全测完共需 37 次调用，按全部双段拟合的遗憾值为 0.271。额外观测怎样进入最终选择，会影响它们带来的收益。"
+        ]
+      },
+      "blocks": [
+        {
+          "type": "table",
+          "key": "pair-policies",
+          "caption": {
+            "en": "Pair measurements at the three-passage budget. Dashes indicate answer scores were not evaluated for these controls.",
+            "zh": "三段预算下的候选对测量。两个同成本对照没有评估答案分数，表中以破折号表示。"
+          },
+          "columns": [
+            {
+              "en": "Policy",
+              "zh": "策略"
+            },
+            {
+              "en": "Mean utility calls",
+              "zh": "平均效用测量次数"
+            },
+            {
+              "en": "Normalized regret ↓",
+              "zh": "归一化遗憾值 ↓"
+            },
+            {
+              "en": "Token F1 ↑",
+              "zh": "词元 F1 ↑"
+            },
+            {
+              "en": "Answer EM ↑",
+              "zh": "答案完全匹配率 ↑"
+            }
+          ],
+          "source": "https://github.com/dqswordman/rag-decision-sufficiency/blob/v1.0.0/reference/tables/table_primary.tex",
+          "rows": [
+            [
+              {
+                "en": "Adaptive fit",
+                "zh": "自适应二次拟合"
+              },
+              "11.43",
+              "0.213",
+              "0.557",
+              "0.429"
+            ],
+            [
+              {
+                "en": "Best measured (pairs)",
+                "zh": "补测对后取已测最优"
+              },
+              "11.43",
+              "0.122",
+              "0.590",
+              "0.450"
+            ],
+            [
+              {
+                "en": "Adaptive + one check",
+                "zh": "自适应拟合 + 一次核验"
+              },
+              "11.94",
+              "0.109",
+              "0.590",
+              "0.455"
+            ],
+            [
+              {
+                "en": "Random pairs",
+                "zh": "随机证据对"
+              },
+              "11.43",
+              "0.277",
+              "—",
+              "—"
+            ],
+            [
+              {
+                "en": "Hashed subsets",
+                "zh": "按哈希选子集"
+              },
+              "11.43",
+              "0.377",
+              "—",
+              "—"
+            ],
+            [
+              {
+                "en": "All-pairs fit",
+                "zh": "全证据对拟合"
+              },
+              "37.00",
+              "0.271",
+              "0.538",
+              "0.402"
+            ]
+          ],
+          "afterParagraph": 2
+        }
+      ]
+    },
+    {
+      "id": "geometry",
+      "title": {
+        "en": "An interaction matters when it reverses the order of contenders",
+        "zh": "交互项何时会改变最优选择"
+      },
+      "paragraphs": {
+        "en": [
+          "With at most three passages, 34.7% of eligible additions have a materially negative marginal utility and 45.2% of eligible second differences are materially positive under the paper’s fixed threshold. These counts describe the shape of the score surface.",
+          "Write U = A + I, where A sums the singleton utilities. A challenger can overtake the additive winner only if its advantage in residual I exceeds the winner’s lead in A. This condition explains why even a large interaction away from the leading sets may leave the decision unchanged."
+        ],
+        "zh": [
+          "在至多选三段的可行域内，按照论文固定的实质变化阈值，34.7% 的可比较添加产生负边际效用，45.2% 的可比较二阶差分为正。这些比例描述的是分数怎样随段落组合变化。",
+          "把效用写成 U = A + I，A 为单段效用之和。另一个组合想要反超加性赢家，必须靠残差 I 的优势补足它在 A 上落后的幅度。因此，远离候选最优组的位置即使交互很强，也未必影响这道题的决定。"
+        ]
+      },
+      "blocks": [
+        {
+          "type": "table",
+          "key": "geometry",
+          "caption": {
+            "en": "Material interactions averaged over the eight-passage settings",
+            "zh": "八段候选设置中的实质性交互平均比例"
+          },
+          "columns": [
+            {
+              "en": "Feasible domain",
+              "zh": "可行域"
+            },
+            {
+              "en": "Negative marginal",
+              "zh": "负边际增益"
+            },
+            {
+              "en": "Positive second difference",
+              "zh": "正二阶差分"
+            }
+          ],
+          "source": "https://github.com/dqswordman/rag-decision-sufficiency/blob/v1.0.0/reference/results/geometry_overall.csv",
+          "rows": [
+            [
+              {
+                "en": "Up to 3 passages",
+                "zh": "最多 3 段"
+              },
+              "34.7%",
+              "45.2%"
+            ],
+            [
+              {
+                "en": "Up to 4 passages",
+                "zh": "最多 4 段"
+              },
+              "32.5%",
+              "39.3%"
+            ],
+            [
+              {
+                "en": "Full eight-passage cube",
+                "zh": "八段完整集合"
+              },
+              "31.2%",
+              "35.4%"
+            ]
+          ],
+          "afterParagraph": 1
+        }
+      ]
+    },
+    {
+      "id": "pool-width",
+      "title": {
+        "en": "Wider pools leave more unmeasured alternatives",
+        "zh": "候选池越宽，留给选择器的未知组合越多"
+      },
+      "paragraphs": {
+        "en": [
+          "Truncating the same pools to four, six and eight candidates gives checked regret of 0.074, 0.126 and 0.162. The passage budget remains three. The measured baseline has higher mean regret at each width.",
+          "A separate expansion kept the first eight positions and appended four on 20 MuSiQue questions with two generators. At width 12 the checked policy reaches 0.227 at 13.80 calls versus 0.275 at 13.00 for the baseline (paired difference −0.048, interval −0.099 to −0.017). This extension has 40 matched settings."
+        ],
+        "zh": [
+          "把同一批候选池截成四、六、八段，每次仍至多选三段，补测后的遗憾值依次为 0.074、0.126、0.162。每种宽度下，已测最优基线的平均遗憾值都更高。",
+          "另一项扩容保留前八段，再补入四段，覆盖 20 道 MuSiQue 题与两个生成器，共 40 个配对设置。十二段时，补测用 13.80 次调用得到 0.227，基线用 13.00 次得到 0.275，配对差 −0.048（−0.099 至 −0.017）。"
+        ]
+      },
+      "blocks": [
+        {
+          "type": "table",
+          "key": "pool-expansion",
+          "caption": {
+            "en": "Matched MuSiQue expansion. Values are mean regret (mean target calls).",
+            "zh": "MuSiQue 配对扩展。各项为平均遗憾值（平均目标测量次数）。"
+          },
+          "columns": [
+            {
+              "en": "Policy",
+              "zh": "策略"
+            },
+            {
+              "en": "8 candidates",
+              "zh": "8 段候选"
+            },
+            {
+              "en": "12 candidates",
+              "zh": "12 段候选"
+            }
+          ],
+          "source": "https://github.com/dqswordman/rag-decision-sufficiency/blob/v1.0.0/reference/results/extension_summary.csv",
+          "rows": [
+            [
+              {
+                "en": "Best measured (base)",
+                "zh": "初始已测最优"
+              },
+              "0.252 (9.00)",
+              "0.275 (13.00)"
+            ],
+            [
+              {
+                "en": "Additive (P1)",
+                "zh": "加性策略（P1）"
+              },
+              "0.295 (9.00)",
+              "0.378 (13.00)"
+            ],
+            [
+              {
+                "en": "P1 + one check",
+                "zh": "P1 + 一次核验"
+              },
+              "0.172 (9.75)",
+              "0.227 (13.80)"
+            ],
+            [
+              {
+                "en": "Adaptive fit",
+                "zh": "自适应二次拟合"
+              },
+              "0.304 (12.82)",
+              "0.331 (17.38)"
+            ],
+            [
+              {
+                "en": "Best measured (pairs)",
+                "zh": "补测对后取已测最优"
+              },
+              "0.168 (12.82)",
+              "0.184 (17.38)"
+            ]
+          ],
+          "afterParagraph": 2
+        }
+      ]
+    },
+    {
+      "id": "evaluation",
+      "title": {
+        "en": "Scope of the offline comparison",
+        "zh": "离线比较的适用范围"
+      },
+      "paragraphs": {
+        "en": [
+          "HotpotQA, 2WikiMultiHopQA and MuSiQue each contribute 60 held-out questions. One pool includes annotated support and fills the rest by dense retrieval. The other fuses sparse and dense retrieval ranks. Four generators score the same passage representations. Question-level bootstrap intervals keep both pools and all four generators together.",
+          "The reference answer supplies the scoring signal. An online system would need another signal available before answering, and a test of the decisions it makes with it. Call counts measure scoring work in contexts. Passage lengths and decoding also affect elapsed time."
+        ],
+        "zh": [
+          "HotpotQA、2WikiMultiHopQA 和 MuSiQue 各贡献 60 道留出题。一种候选池先放入标注支持段落，再用稠密检索补齐。另一种融合稀疏与稠密检索排名。四个生成器处理同样的段落表示。按题重采样时，同题的两种候选池与四个生成器一起进入或离开样本。",
+          "评分信号来自参考答案。若要在线采用这种决策，还需找到作答前可用的信号，并检验由它驱动的选择。调用次数按被测上下文计数，实际用时还受段落长度和解码影响。"
+        ]
+      }
+    },
+    {
+      "id": "reproduce",
+      "title": {
+        "en": "Replay the decision for one question",
+        "zh": "回放一道题的选择"
+      },
+      "paragraphs": {
+        "en": [
+          "The example prints the proposed and retained contexts for the Arthur question, together with their answer scores. Use --case ornans to replay the checked trio. The versioned archive supplies the complete scores for recomputing the aggregate comparisons."
+        ],
+        "zh": [
+          "示例输出亚瑟王题的提案、补测后保留的上下文及答案分数。用 --case ornans 可以回放三段提案被保留的情形。各项总体比较所需的完整分数见固定版本的归档。"
+        ]
+      },
+      "blocks": [
+        {
+          "type": "code",
+          "code": "git clone --depth 1 https://github.com/dqswordman/rag-decision-sufficiency.git\ncd rag-decision-sufficiency\npython code/inspect_case.py",
+          "afterParagraph": 1
+        },
+        {
+          "type": "links",
+          "items": [
+            {
+              "label": {
+                "en": "Full reproduction guide",
+                "zh": "完整复现指南"
+              },
+              "url": "https://github.com/dqswordman/rag-decision-sufficiency/blob/main/docs/reproduction.md"
+            },
+            {
+              "label": {
+                "en": "Table-to-output map",
+                "zh": "论文表图对应文件"
+              },
+              "url": "https://github.com/dqswordman/rag-decision-sufficiency/blob/main/docs/result-map.csv"
+            },
+            {
+              "label": {
+                "en": "Download tagged source ZIP",
+                "zh": "下载固定版本源码 ZIP"
+              },
+              "url": "https://github.com/dqswordman/rag-decision-sufficiency/archive/refs/tags/v1.0.0.zip"
+            },
+            {
+              "label": {
+                "en": "Verification record",
+                "zh": "复现验证记录"
+              },
+              "url": "https://github.com/dqswordman/rag-decision-sufficiency/releases/download/v1.0.0/reproduction_report.json"
+            }
+          ],
+          "afterParagraph": 1
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://github.com/dqswordman/rag-decision-sufficiency/releases/tag/v1.0.0",
+      "label": {
+        "en": "Release and verification record",
+        "zh": "复现版本与验证记录"
+      }
+    },
+    {
+      "url": "https://github.com/dqswordman/rag-decision-sufficiency/blob/v1.0.0/reference/tables/table_primary.tex",
+      "label": {
+        "en": "Main results table",
+        "zh": "主结果表"
+      }
+    },
+    {
+      "url": "https://github.com/dqswordman/rag-decision-sufficiency/blob/v1.0.0/reference/tables/table_paired.tex",
+      "label": {
+        "en": "Paired comparisons",
+        "zh": "配对比较表"
+      }
+    },
+    {
+      "url": "https://github.com/dqswordman/rag-decision-sufficiency/blob/v1.0.0/DATA_PROVENANCE.md",
+      "label": {
+        "en": "Data provenance and reuse",
+        "zh": "数据来源与许可"
+      }
+    },
+    {
+      "url": "https://github.com/dqswordman/rag-decision-sufficiency/blob/v1.0.0/data/generation_context_scores.csv",
+      "label": {
+        "en": "Archived answer scores",
+        "zh": "归档答案评分"
+      }
+    },
+    {
+      "url": "https://github.com/dqswordman/rag-decision-sufficiency/blob/v1.0.0/data/revision_protocol.json",
+      "label": {
+        "en": "Evaluation protocol",
+        "zh": "评估协议"
+      }
+    },
+    {
+      "url": "https://github.com/dqswordman/rag-decision-sufficiency/blob/v1.0.0/code/replay.py",
+      "label": {
+        "en": "Policy replay and example selector",
+        "zh": "策略复现与选例代码"
+      }
+    },
+    {
+      "url": "https://github.com/dqswordman/rag-decision-sufficiency/blob/v1.0.0/reference/tables/table_pool.tex",
+      "label": {
+        "en": "Matched pool sizes and prefixes",
+        "zh": "候选池大小与前缀结果"
+      }
+    },
+    {
+      "url": "https://github.com/dqswordman/rag-decision-sufficiency/blob/v1.0.0/reference/tables/table_geometry.tex",
+      "label": {
+        "en": "Interaction diagnostics",
+        "zh": "交互效应诊断"
+      }
+    },
+    {
+      "label": {
+        "en": "CARROT, cost-constrained context selection and ordering",
+        "zh": "CARROT，预算约束下的上下文选择与排序"
+      },
+      "url": "https://arxiv.org/abs/2411.00744"
+    }
+  ]
+}
